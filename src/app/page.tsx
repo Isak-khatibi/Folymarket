@@ -5,9 +5,9 @@ import { GoogleButton } from "@/components/GoogleButton";
 import { MarketCard } from "@/components/MarketCard";
 import { SetupNotice } from "@/components/SetupNotice";
 import { getUser } from "@/lib/auth";
-import { getMyGroups } from "@/lib/groups";
+import { getMyGroups } from "@/lib/server/groups";
+import { isGoogleConfigured } from "@/lib/server/google";
 import { sampleMarkets } from "@/lib/sample-markets";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 // The home page ("/"). Anything that depends on who is logged in sits inside
 // <Suspense>, so the rest of the page can show up straight away.
@@ -23,7 +23,7 @@ export default function Home() {
 
 async function HomeContent() {
   const user = await getUser();
-  if (!user) return <Welcome />;
+  if (!user) return <Welcome canLogIn={await isGoogleConfigured()} />;
 
   const groups = await getMyGroups(user.id);
 
@@ -68,7 +68,7 @@ async function HomeContent() {
   );
 }
 
-function Welcome() {
+function Welcome({ canLogIn }: { canLogIn: boolean }) {
   return (
     <div className="mx-auto max-w-md space-y-6 py-8 text-center">
       <div>
@@ -78,7 +78,7 @@ function Welcome() {
           group. No real money, just bragging rights.
         </p>
       </div>
-      {isSupabaseConfigured ? <GoogleButton /> : <SetupNotice />}
+      {canLogIn ? <GoogleButton /> : <SetupNotice />}
     </div>
   );
 }

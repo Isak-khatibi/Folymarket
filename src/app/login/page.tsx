@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { GoogleButton } from "@/components/GoogleButton";
 import { SetupNotice } from "@/components/SetupNotice";
 import { getUser } from "@/lib/auth";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isGoogleConfigured, safeNext } from "@/lib/server/google";
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
@@ -25,11 +25,11 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
 
 async function LoginForm({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
   const params = await searchParams;
-  const next = typeof params.next === "string" ? params.next : "/";
+  const next = safeNext(params.next);
   const error = typeof params.error === "string" ? params.error : null;
 
-  if (!isSupabaseConfigured) return <SetupNotice />;
-  if (await getUser()) redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  if (await getUser()) redirect(next);
+  if (!(await isGoogleConfigured())) return <SetupNotice />;
 
   return (
     <div className="space-y-3">

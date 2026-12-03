@@ -1,0 +1,24 @@
+// Cloudflare settings for Folymarket. See BACKEND.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "folymarket",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      // In code this database is env.DB.
+      "binding": "DB",
+      "database_name": "folymarket",
+      // Replace with the id printed by `npx wrangler d1 create folymarket`.
+      // Local development works without changing it.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": { "enabled": true }
+}

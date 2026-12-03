@@ -1,0 +1,4 @@
+# Copy this file to .dev.vars and fill in your Google OAuth client.
+# See BACKEND.md → "Google login". .dev.vars is never committed to git.
+GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxx

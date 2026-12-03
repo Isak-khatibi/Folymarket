@@ -10,8 +10,14 @@ It's a website built **mobile-first**: it's designed for phones first and then s
 | --- | --- |
 | [Next.js](https://nextjs.org) | The framework that builds the website (uses React and TypeScript) |
 | [Tailwind CSS](https://tailwindcss.com) | Styling with small classes like `p-4` or `md:grid-cols-2` |
-| [Supabase](https://supabase.com) | Database and Google logins |
-| [Vercel](https://vercel.com) | Free hosting with a preview link for every pull request *(later)* |
+| [Cloudflare Workers](https://developers.cloudflare.com/workers/) | Hosting: runs the app on Cloudflare |
+| [Cloudflare D1](https://developers.cloudflare.com/d1/) | The database (users, groups, points) |
+| Google login | Accounts, using [Arctic](https://arcticjs.dev) |
+
+**More detail:**
+
+- [FRONTEND.md](FRONTEND.md): pages, components, forms and mobile-first styling
+- [BACKEND.md](BACKEND.md): database, how login works, security, setup and deploying to Cloudflare
 
 ## Run it on your Mac
 
@@ -50,7 +56,13 @@ npm install
 
 This reads `package.json` and downloads everything into a `node_modules` folder. That folder is big and is never committed to git (see `.gitignore`).
 
-### 4. Start the app
+### 4. Create the local database (first time, and whenever `migrations/` changes)
+
+```bash
+npm run db:migrate:local
+```
+
+### 5. Start the app
 
 ```bash
 npm run dev
@@ -58,53 +70,14 @@ npm run dev
 
 Open <http://localhost:3000> in your browser. Edit a file, save it, and the page updates on its own. Press `Ctrl + C` in Terminal to stop.
 
-### 5. See it as a phone
+### 6. See it as a phone
 
 - **In the browser:** in Chrome, press `Cmd + Option + I`, then click the phone icon (or `Cmd + Shift + M`) and pick an iPhone. In Safari, use *Develop → Enter Responsive Design Mode*.
 - **On your real phone:** with the phone on the same Wi-Fi, `npm run dev` prints a **Network** address like `http://192.168.1.23:3000`. Open that on your phone.
 
-## Set up logins and the database (one time only)
+## Turn on Google login
 
-The app keeps accounts and friend groups in a free [Supabase](https://supabase.com) project, and people log in with Google. Until this is done, the app shows a yellow "Supabase isn't connected yet" box.
-
-### A. Create the Supabase project
-
-1. Sign up at <https://supabase.com> and click **New project**. Pick any name and a strong database password.
-2. When it's ready, open **SQL Editor**, paste in the whole of `supabase/migrations/0001_accounts_and_groups.sql`, and click **Run**. This creates the tables and the security rules.
-3. Click **Connect** at the top (or **Project Settings → API Keys**) and copy the **Project URL** and the **Publishable key**.
-4. In the Folymarket folder, copy `.env.example` to a new file named `.env.local` and paste both values in. `.env.local` is never committed to git.
-
-### B. Turn on Google login
-
-1. Go to <https://console.cloud.google.com>, create a project, then open **APIs & Services → OAuth consent screen** and fill in the app name and your email (choose **External**).
-2. Open **APIs & Services → Credentials → Create credentials → OAuth client ID**. Pick **Web application**.
-3. Under **Authorized redirect URIs**, add the callback URL that Supabase shows in **Authentication → Sign In / Providers → Google** (it looks like `https://<your-project-id>.supabase.co/auth/v1/callback`).
-4. Copy the Google **Client ID** and **Client secret** into that same Google page in Supabase and switch Google **on**.
-5. In Supabase, open **Authentication → URL Configuration**. Set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/**` under **Redirect URLs**. (Add your phone's Network address, such as `http://192.168.1.23:3000/**`, too if you want to log in from your phone.)
-6. Restart `npm run dev`. The "Continue with Google" button now works.
-
-## Where things live
-
-```
-src/
-  proxy.ts            Runs before each request and keeps the login fresh
-  app/
-    layout.tsx        Wraps every page (the <html> tag, fonts, phone viewport)
-    page.tsx          The home page at "/"
-    actions.ts        Server Actions: log in/out, create, join and leave groups
-    login/            The login page
-    auth/callback/    Where Google sends people back after logging in
-    groups/           Your groups, plus one page per group (/groups/<id>)
-    join/[code]/      Invite links like /join/ABC123
-  components/         Reusable pieces of UI (cards, forms, top and bottom bars)
-  lib/
-    auth.ts           getUser(): who is logged in
-    groups.ts         Reads groups and members from the database
-    supabase/         Connects to Supabase
-    sample-markets.ts Pretend markets until markets are in the database
-supabase/
-  migrations/         SQL that sets up the database tables and security rules
-```
+The app runs without it, but shows "Google login isn't set up yet" until you add a Google OAuth client to `.dev.vars`. Follow "Setup → Google login" in [BACKEND.md](BACKEND.md).
 
 ## Useful commands
 
@@ -113,11 +86,12 @@ supabase/
 | `npm run dev` | Start the app while you work on it |
 | `npm run lint` | Check the code for common mistakes |
 | `npm run build` | Build the production version (also catches type errors) |
+| `npm run deploy` | Put it live on Cloudflare (see [BACKEND.md](BACKEND.md)) |
 
 ## Build plan
 
 1. ✅ Starter app with a phone-first layout
-2. ✅ Google login (Supabase)
+2. ✅ Google login (Cloudflare D1)
 3. ✅ Friend groups with invite codes and links
 4. Creating a market
 5. Betting with play points

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/AppShell";
 import { CreateGroupForm, JoinGroupForm } from "@/components/GroupForms";
 import { requireUser } from "@/lib/auth";
-import { getMyGroups } from "@/lib/groups";
+import { getMyGroups } from "@/lib/server/groups";
 
 export default function GroupsPage() {
   return (

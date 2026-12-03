@@ -6,7 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { Avatar } from "@/components/Avatar";
 import { CopyInvite } from "@/components/CopyInvite";
 import { requireUser } from "@/lib/auth";
-import { getGroup } from "@/lib/groups";
+import { getGroupForMember } from "@/lib/server/groups";
 
 export default function GroupPage({ params }: PageProps<"/groups/[id]">) {
   return (
@@ -24,8 +24,7 @@ async function Group({ params }: Pick<PageProps<"/groups/[id]">, "params">) {
   const user = await requireUser(`/groups/${id}`);
 
   // Not a valid id, or you're not a member: either way, there's nothing to show.
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const group = await getGroup(id);
+  const group = await getGroupForMember(id, user.id);
   if (!group) notFound();
 
   return (

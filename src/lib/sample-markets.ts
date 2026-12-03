@@ -1,5 +1,5 @@
 // Pretend data so the page has something to show.
-// In a later step this will come from the Supabase database instead.
+// In a later step this will come from the D1 database instead.
 
 // A "type" describes the shape of the data. TypeScript uses it to warn you
 // if you misspell a field or forget one.
