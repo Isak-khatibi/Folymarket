@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import {
   cancelBet,
   createBet,
@@ -12,7 +12,7 @@ import {
 } from "@/app/actions";
 import { MAX_STAKE } from "@/lib/bets";
 import type { Side } from "@/lib/money";
-import { QUESTION_IDEAS, QUESTION_IDEA_SECONDS } from "@/lib/question-ideas";
+import { NAME_FALLBACK, QUESTION_IDEAS, QUESTION_IDEA_SECONDS } from "@/lib/question-ideas";
 import { buttonClass, inputClass } from "./styles";
 
 const yesButton =
@@ -58,17 +58,27 @@ function AmountInput({
 
 // Steps through the example questions in src/lib/question-ideas.ts, one every
 // few seconds, for the "Question" box's grey hint text.
-function useRotatingQuestionIdea(): string {
-  const [index, setIndex] = useState(0);
+// Each time, {name} becomes the first name of a random group member.
+function useRotatingQuestionIdea(names: string[]): string {
+  // The first one isn't random, so the server and the browser draw the same
+  // page; randomness starts with the first change.
+  const [idea, setIdea] = useState({ index: 0, name: names[0] ?? NAME_FALLBACK });
+
   useEffect(() => {
-    if (QUESTION_IDEAS.length < 2) return;
-    const timer = setInterval(
-      () => setIndex((i) => (i + 1) % QUESTION_IDEAS.length),
-      QUESTION_IDEA_SECONDS * 1000
-    );
+    if (QUESTION_IDEAS.length < 2 && names.length < 2) return;
+    const timer = setInterval(() => {
+      setIdea((prev) => {
+        // A different name than last time, when there's more than one.
+        const others = names.length > 1 ? names.filter((n) => n !== prev.name) : names;
+        const name = others[Math.floor(Math.random() * others.length)] ?? NAME_FALLBACK;
+        return { index: (prev.index + 1) % Math.max(QUESTION_IDEAS.length, 1), name };
+      });
+    }, QUESTION_IDEA_SECONDS * 1000);
     return () => clearInterval(timer);
-  }, []);
-  return QUESTION_IDEAS[index] ?? "Will Erik be late on Friday?";
+  }, [names]);
+
+  const question = QUESTION_IDEAS[idea.index] ?? "Will {name} be late on Friday?";
+  return question.replaceAll("{name}", idea.name);
 }
 
 export function NewBetForm({
@@ -87,7 +97,12 @@ export function NewBetForm({
   const [kind, setKind] = useState<"market" | "challenge">("market");
   // The judge can't be the opponent, so the judge list depends on this.
   const [opponentId, setOpponentId] = useState("");
-  const questionIdea = useRotatingQuestionIdea();
+  // useMemo keeps the same list between renders, so the timer isn't restarted.
+  const firstNames = useMemo(
+    () => [...new Set(members.map((m) => m.name.trim().split(/\s+/)[0]).filter(Boolean))],
+    [members]
+  );
+  const questionIdea = useRotatingQuestionIdea(firstNames);
 
   // datetime-local gives a time without a time zone. Turn it into an exact
   // moment here in the browser, which knows the user's time zone.

@@ -4,16 +4,21 @@
 //
 // Edit this list freely:
 // - one question per line, inside "double quotes", with a comma after it
+// - write {name} where a name should go: each time a question is shown, it
+//   becomes the first name of a random person in the group (not you)
 // - write a " inside a question as \"
 // - the order here is the order they're shown in
 export const QUESTION_IDEAS: string[] = [
-  "Will Erik be late on Friday?",
-  "Will Sara finish the marathon under 4 hours?",
+  "Will {name} be late on Friday?",
+  "Will {name} finish the marathon under 4 hours?",
   "Will anyone actually cook at the cabin trip?",
-  "Will Johan text his ex this weekend?",
+  "Will {name} text their ex this weekend?",
   "Will the group chat plan survive until Saturday?",
-  "Will Ali still be at the gym in February?",
+  "Will {name} still be at the gym in February?",
 ];
+
+// Used for {name} when you're the only one in the group so far.
+export const NAME_FALLBACK = "your friend";
 
 // How many seconds each question stays before the next one.
 export const QUESTION_IDEA_SECONDS = 3.5;

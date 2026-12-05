@@ -46,7 +46,7 @@ Reusable pieces in `src/components`:
 | `LocalTime.tsx` | A date and time in the phone's own time zone |
 | `styles.ts` | Shared Tailwind classes for inputs, buttons and cards |
 
-The example questions that rotate in the "Question" box of a new bet are in `src/lib/question-ideas.ts`. Edit that list to change them.
+The example questions that rotate in the "Question" box of a new bet are in `src/lib/question-ideas.ts`. Edit that list to change them. Write `{name}` where a name should go: it becomes the first name of a random person in the group (not you).
 | `AuthForms.tsx` | Email login, sign-up (and "Check your email"), and the "Confirm my email" button |
 | `AuthCard.tsx` | The centered logo card around the login, sign-up and verify pages |
 
