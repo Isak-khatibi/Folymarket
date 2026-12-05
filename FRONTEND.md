@@ -45,6 +45,8 @@ Reusable pieces in `src/components`:
 | `DebtList.tsx` | Who owes whom, with "Mark paid" |
 | `LocalTime.tsx` | A date and time in the phone's own time zone |
 | `styles.ts` | Shared Tailwind classes for inputs, buttons and cards |
+
+The example questions that rotate in the "Question" box of a new bet are in `src/lib/question-ideas.ts`. Edit that list to change them.
 | `AuthForms.tsx` | Email login, sign-up (and "Check your email"), and the "Confirm my email" button |
 | `AuthCard.tsx` | The centered logo card around the login, sign-up and verify pages |
 

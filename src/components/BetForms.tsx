@@ -12,6 +12,7 @@ import {
 } from "@/app/actions";
 import { MAX_STAKE } from "@/lib/bets";
 import type { Side } from "@/lib/money";
+import { QUESTION_IDEAS, QUESTION_IDEA_SECONDS } from "@/lib/question-ideas";
 import { buttonClass, inputClass } from "./styles";
 
 const yesButton =
@@ -20,10 +21,18 @@ const noButton =
   "min-h-12 rounded-xl font-semibold active:scale-95 disabled:opacity-50 bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300";
 
 function ErrorText({ state }: { state: FormState }) {
-  return state.error ? <p className="text-sm text-rose-600">{state.error}</p> : null;
+  return state.error ? (
+    <p className="text-sm text-rose-600">{state.error}</p>
+  ) : null;
 }
 
-function AmountInput({ currency, defaultValue }: { currency: string; defaultValue?: number }) {
+function AmountInput({
+  currency,
+  defaultValue,
+}: {
+  currency: string;
+  defaultValue?: number;
+}) {
   return (
     <div className="relative">
       <input
@@ -47,6 +56,21 @@ function AmountInput({ currency, defaultValue }: { currency: string; defaultValu
 
 // ---- Making a bet ----
 
+// Steps through the example questions in src/lib/question-ideas.ts, one every
+// few seconds, for the "Question" box's grey hint text.
+function useRotatingQuestionIdea(): string {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (QUESTION_IDEAS.length < 2) return;
+    const timer = setInterval(
+      () => setIndex((i) => (i + 1) % QUESTION_IDEAS.length),
+      QUESTION_IDEA_SECONDS * 1000
+    );
+    return () => clearInterval(timer);
+  }, []);
+  return QUESTION_IDEAS[index] ?? "Will Erik be late on Friday?";
+}
+
 export function NewBetForm({
   groupId,
   currency,
@@ -56,10 +80,14 @@ export function NewBetForm({
   currency: string;
   members: { userId: string; name: string }[]; // everyone but you
 }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(createBet, {});
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    createBet,
+    {}
+  );
   const [kind, setKind] = useState<"market" | "challenge">("market");
   // The judge can't be the opponent, so the judge list depends on this.
   const [opponentId, setOpponentId] = useState("");
+  const questionIdea = useRotatingQuestionIdea();
 
   // datetime-local gives a time without a time zone. Turn it into an exact
   // moment here in the browser, which knows the user's time zone.
@@ -75,7 +103,9 @@ export function NewBetForm({
       onClick={() => setKind(value)}
       aria-pressed={kind === value}
       className={`min-h-11 rounded-lg text-sm font-semibold ${
-        kind === value ? "bg-white shadow-sm dark:bg-slate-700" : "text-slate-500"
+        kind === value
+          ? "bg-white shadow-sm dark:bg-slate-700"
+          : "text-slate-500"
       }`}
     >
       {label}
@@ -98,11 +128,13 @@ export function NewBetForm({
       </p>
 
       <div className="space-y-1">
-        <label htmlFor="question" className="text-sm font-semibold">Question</label>
+        <label htmlFor="question" className="text-sm font-semibold">
+          Question
+        </label>
         <input
           id="question"
           name="question"
-          placeholder="Will Erik be late on Friday?"
+          placeholder={questionIdea}
           maxLength={140}
           required
           className={inputClass}
@@ -110,36 +142,64 @@ export function NewBetForm({
       </div>
 
       <div className="space-y-1">
-        <label htmlFor="deadline" className="text-sm font-semibold">Deadline</label>
-        <input id="deadline" name="deadline" type="datetime-local" required className={inputClass} />
-        <p className="text-xs text-slate-500">Betting stops here. After it, everyone who bet votes on what happened.</p>
+        <label htmlFor="deadline" className="text-sm font-semibold">
+          Deadline
+        </label>
+        <input
+          id="deadline"
+          name="deadline"
+          type="datetime-local"
+          required
+          className={inputClass}
+        />
+        <p className="text-xs text-slate-500">
+          Betting stops here. After it, everyone who bet votes on what happened.
+        </p>
       </div>
 
       {kind === "market" ? (
         <div className="space-y-1">
-          <label htmlFor="subjectUserId" className="text-sm font-semibold">Who is it about?</label>
+          <label htmlFor="subjectUserId" className="text-sm font-semibold">
+            Who is it about?
+          </label>
           {members.length === 0 ? (
-            <p className="text-sm text-slate-500">Invite a friend to the group first.</p>
+            <p className="text-sm text-slate-500">
+              Invite a friend to the group first.
+            </p>
           ) : (
-            <select id="subjectUserId" name="subjectUserId" required defaultValue="" className={inputClass}>
-              <option value="" disabled>Pick a friend</option>
+            <select
+              id="subjectUserId"
+              name="subjectUserId"
+              required
+              defaultValue=""
+              className={inputClass}
+            >
+              <option value="" disabled>
+                Pick a friend
+              </option>
               {members.map((m) => (
-                <option key={m.userId} value={m.userId}>{m.name}</option>
+                <option key={m.userId} value={m.userId}>
+                  {m.name}
+                </option>
               ))}
             </select>
           )}
           <p className="text-xs text-slate-500">
-            They won&apos;t see this bet until it&apos;s settled. 🤫 If the bettors can&apos;t agree on
-            what happened, they get the deciding vote.
+            They won&apos;t see this bet until it&apos;s settled. 🤫 If the
+            bettors can&apos;t agree on what happened, they get the deciding
+            vote.
           </p>
         </div>
       ) : (
         <>
           <div className="space-y-1">
-            <label htmlFor="opponentId" className="text-sm font-semibold">Challenge</label>
+            <label htmlFor="opponentId" className="text-sm font-semibold">
+              Challenge
+            </label>
             {members.length < 2 ? (
               <p className="text-sm text-slate-500">
-                A 1v1 needs a judge too, so the group needs at least 3 people. Invite more friends first.
+                A 1v1 needs a judge too, so the group needs at least 3 people.
+                Invite more friends first.
               </p>
             ) : (
               <select
@@ -150,35 +210,67 @@ export function NewBetForm({
                 onChange={(e) => setOpponentId(e.target.value)}
                 className={inputClass}
               >
-                <option value="" disabled>Pick a friend</option>
+                <option value="" disabled>
+                  Pick a friend
+                </option>
                 {members.map((m) => (
-                  <option key={m.userId} value={m.userId}>{m.name}</option>
+                  <option key={m.userId} value={m.userId}>
+                    {m.name}
+                  </option>
                 ))}
               </select>
             )}
           </div>
           {members.length >= 2 && (
             <div className="space-y-1">
-              <label htmlFor="judgeId" className="text-sm font-semibold">Judge</label>
-              <select id="judgeId" name="judgeId" required defaultValue="" key={opponentId} className={inputClass}>
-                <option value="" disabled>Pick a judge</option>
+              <label htmlFor="judgeId" className="text-sm font-semibold">
+                Judge
+              </label>
+              <select
+                id="judgeId"
+                name="judgeId"
+                required
+                defaultValue=""
+                key={opponentId}
+                className={inputClass}
+              >
+                <option value="" disabled>
+                  Pick a judge
+                </option>
                 {members
                   .filter((m) => m.userId !== opponentId)
                   .map((m) => (
-                    <option key={m.userId} value={m.userId}>{m.name}</option>
+                    <option key={m.userId} value={m.userId}>
+                      {m.name}
+                    </option>
                   ))}
               </select>
-              <p className="text-xs text-slate-500">If you two can&apos;t agree on what happened, the judge decides.</p>
+              <p className="text-xs text-slate-500">
+                If you two can&apos;t agree on what happened, the judge decides.
+              </p>
             </div>
           )}
           <fieldset className="space-y-1">
             <legend className="text-sm font-semibold">Your side</legend>
             <div className="grid grid-cols-2 gap-2">
               <label className="flex min-h-12 items-center justify-center gap-2 rounded-xl ring-1 ring-slate-300 has-checked:bg-emerald-100 has-checked:ring-emerald-500 dark:ring-slate-700 dark:has-checked:bg-emerald-950">
-                <input type="radio" name="side" value="yes" required className="sr-only" /> Yes
+                <input
+                  type="radio"
+                  name="side"
+                  value="yes"
+                  required
+                  className="sr-only"
+                />{" "}
+                Yes
               </label>
               <label className="flex min-h-12 items-center justify-center gap-2 rounded-xl ring-1 ring-slate-300 has-checked:bg-rose-100 has-checked:ring-rose-500 dark:ring-slate-700 dark:has-checked:bg-rose-950">
-                <input type="radio" name="side" value="no" className="sr-only" /> No
+                <input
+                  type="radio"
+                  name="side"
+                  value="no"
+                  className="sr-only"
+                />{" "}
+                No
               </label>
             </div>
           </fieldset>
@@ -191,7 +283,11 @@ export function NewBetForm({
 
       <ErrorText state={state} />
       <button className={`${buttonClass} w-full`} disabled={pending}>
-        {pending ? "Creating…" : kind === "market" ? "Create bet" : "Send challenge"}
+        {pending
+          ? "Creating…"
+          : kind === "market"
+          ? "Create bet"
+          : "Send challenge"}
       </button>
     </form>
   );
@@ -199,17 +295,38 @@ export function NewBetForm({
 
 // ---- Betting on a market ----
 
-export function StakeForm({ betId, currency, mySide }: { betId: string; currency: string; mySide: Side | null }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(placeStake, {});
+export function StakeForm({
+  betId,
+  currency,
+  mySide,
+}: {
+  betId: string;
+  currency: string;
+  mySide: Side | null;
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    placeStake,
+    {}
+  );
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="betId" value={betId} />
       <AmountInput currency={currency} />
       <div className="grid grid-cols-2 gap-2">
-        <button name="side" value="yes" className={yesButton} disabled={pending || mySide === "no"}>
+        <button
+          name="side"
+          value="yes"
+          className={yesButton}
+          disabled={pending || mySide === "no"}
+        >
           {mySide === "yes" ? "Add to YES" : "Bet YES"}
         </button>
-        <button name="side" value="no" className={noButton} disabled={pending || mySide === "yes"}>
+        <button
+          name="side"
+          value="no"
+          className={noButton}
+          disabled={pending || mySide === "yes"}
+        >
           {mySide === "no" ? "Add to NO" : "Bet NO"}
         </button>
       </div>
@@ -220,14 +337,30 @@ export function StakeForm({ betId, currency, mySide }: { betId: string; currency
 
 // ---- Answering a 1v1 challenge ----
 
-export function ChallengeResponse({ betId, summary }: { betId: string; summary: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(respondToChallenge, {});
+export function ChallengeResponse({
+  betId,
+  summary,
+}: {
+  betId: string;
+  summary: string;
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    respondToChallenge,
+    {}
+  );
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="betId" value={betId} />
       <p className="text-sm">{summary}</p>
       <div className="grid grid-cols-2 gap-2">
-        <button name="answer" value="accept" className={buttonClass} disabled={pending}>Accept</button>
+        <button
+          name="answer"
+          value="accept"
+          className={buttonClass}
+          disabled={pending}
+        >
+          Accept
+        </button>
         <button
           name="answer"
           value="decline"
@@ -259,7 +392,10 @@ export function VotePanel({
   tiebreakerName: string | null;
   fineText: string; // e.g. "50 kr"
 }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(mode === "decide" ? decideTiebreak : vote, {});
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    mode === "decide" ? decideTiebreak : vote,
+    {}
+  );
   const [promised, setPromised] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -279,8 +415,8 @@ export function VotePanel({
         {mode === "decide"
           ? "Give the deciding vote"
           : myVote
-            ? `You voted ${myVote.toUpperCase()}. Change vote`
-            : "Vote on the outcome"}
+          ? `You voted ${myVote.toUpperCase()}. Change vote`
+          : "Vote on the outcome"}
       </button>
 
       <dialog
@@ -295,23 +431,26 @@ export function VotePanel({
           </div>
           {mode === "decide" ? (
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Be honest and forthright. The bettors couldn&apos;t agree, so <strong>your vote decides</strong>{" "}
-              the bet. Everyone who voted differently from you pays a <strong>{fineText} fine</strong> to
+              Be honest and forthright. The bettors couldn&apos;t agree, so{" "}
+              <strong>your vote decides</strong> the bet. Everyone who voted
+              differently from you pays a <strong>{fineText} fine</strong> to
               those who voted the same as you. Vote for what really happened.
             </p>
           ) : (
             <>
               <p className="text-sm text-slate-600 dark:text-slate-300">
-                Be honest and forthright. Real money and real friendships depend on your vote. The bet
-                settles when <strong>everyone who bet</strong> agrees on what happened, so vote for what
-                really happened, not for what pays you.
+                Be honest and forthright. Real money and real friendships depend
+                on your vote. The bet settles when{" "}
+                <strong>everyone who bet</strong> agrees on what happened, so
+                vote for what really happened, not for what pays you.
               </p>
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
                 <p className="font-semibold">⚖️ Tiebreak rule</p>
                 <p className="mt-1">
                   If you don&apos;t all agree within 24 hours of the deadline,{" "}
-                  <strong>{tiebreakerName ?? "the tiebreaker"}</strong> gets the deciding vote. If you voted
-                  differently from them, you pay a <strong>{fineText} fine</strong> to those who voted right.
+                  <strong>{tiebreakerName ?? "the tiebreaker"}</strong> gets the
+                  deciding vote. If you voted differently from them, you pay a{" "}
+                  <strong>{fineText} fine</strong> to those who voted right.
                 </p>
               </div>
             </>
@@ -327,10 +466,20 @@ export function VotePanel({
             I promise to vote honestly.
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <button name="outcome" value="yes" className={yesButton} disabled={!promised || pending}>
+            <button
+              name="outcome"
+              value="yes"
+              className={yesButton}
+              disabled={!promised || pending}
+            >
               It happened (YES)
             </button>
-            <button name="outcome" value="no" className={noButton} disabled={!promised || pending}>
+            <button
+              name="outcome"
+              value="no"
+              className={noButton}
+              disabled={!promised || pending}
+            >
               It didn&apos;t (NO)
             </button>
           </div>
@@ -351,12 +500,16 @@ export function VotePanel({
 // ---- Calling a bet off ----
 
 export function CancelBetButton({ betId }: { betId: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(cancelBet, {});
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    cancelBet,
+    {}
+  );
   return (
     <form
       action={action}
       onSubmit={(e) => {
-        if (!confirm("Cancel this bet? Nobody will owe anything.")) e.preventDefault();
+        if (!confirm("Cancel this bet? Nobody will owe anything."))
+          e.preventDefault();
       }}
     >
       <input type="hidden" name="betId" value={betId} />
