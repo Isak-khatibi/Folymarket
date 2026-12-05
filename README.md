@@ -12,7 +12,7 @@ It's a website built **mobile-first**: it's designed for phones first and then s
 | [Tailwind CSS](https://tailwindcss.com) | Styling with small classes like `p-4` or `md:grid-cols-2` |
 | [Cloudflare Workers](https://developers.cloudflare.com/workers/) | Hosting: runs the app on Cloudflare |
 | [Cloudflare D1](https://developers.cloudflare.com/d1/) | The database (users, groups, bets, debts) |
-| Google login | Accounts, using [Arctic](https://arcticjs.dev) |
+| Login | Google (using [Arctic](https://arcticjs.dev)), or email and password with a confirmation email sent by [Resend](https://resend.com) |
 
 **More detail:**
 
@@ -75,9 +75,11 @@ Open <http://localhost:3000> in your browser. Edit a file, save it, and the page
 - **In the browser:** in Chrome, press `Cmd + Option + I`, then click the phone icon (or `Cmd + Shift + M`) and pick an iPhone. In Safari, use *Develop → Enter Responsive Design Mode*.
 - **On your real phone:** with the phone on the same Wi-Fi, `npm run dev` prints a **Network** address like `http://192.168.1.23:3000`. Open that on your phone.
 
-## Turn on Google login
+## Logging in
 
-The app runs without it, but shows "Google login isn't set up yet" until you add a Google OAuth client to `.dev.vars`. Follow "Setup → Google login" in [BACKEND.md](BACKEND.md).
+You can sign up with **email and password** straight away. On your computer no email is sent: the confirmation link is shown on screen instead. The live site needs a [Resend](https://resend.com) key to send the emails; see "Setup → Sending email" in [BACKEND.md](BACKEND.md).
+
+The **"Continue with Google"** button appears once you add a Google OAuth client to `.dev.vars`. Follow "Setup → Google login" in [BACKEND.md](BACKEND.md).
 
 ## Useful commands
 
@@ -95,4 +97,5 @@ The app runs without it, but shows "Google login isn't set up yet" until you add
 3. ✅ Friend groups with invite codes and links
 4. ✅ Bets in real money: markets (shared pot) and 1v1 challenges
 5. ✅ Everyone who bet votes on the outcome; a who-owes-whom list to settle up
-6. Notifications when you need to vote or were challenged
+6. ✅ Sign up with email and password (confirmed by email)
+7. Notifications when you need to vote or were challenged

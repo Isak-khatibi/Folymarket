@@ -1,25 +1,19 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { AuthCard, OrDivider } from "@/components/AuthCard";
+import { EmailLoginForm } from "@/components/AuthForms";
 import { GoogleButton } from "@/components/GoogleButton";
-import { SetupNotice } from "@/components/SetupNotice";
 import { getUser } from "@/lib/auth";
 import { isGoogleConfigured, safeNext } from "@/lib/server/google";
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-12">
-      <div className="w-full max-w-sm space-y-6">
-        <div className="text-center">
-          <p className="text-3xl font-bold tracking-tight">
-            <span className="text-indigo-600">F</span>olymarket
-          </p>
-          <p className="mt-2 text-slate-500">Log in to bet with your friends.</p>
-        </div>
-        <Suspense fallback={<div className="h-12" />}>
-          <LoginForm searchParams={searchParams} />
-        </Suspense>
-      </div>
-    </main>
+    <AuthCard subtitle="Log in to bet with your friends.">
+      <Suspense fallback={<div className="h-48" />}>
+        <LoginForm searchParams={searchParams} />
+      </Suspense>
+    </AuthCard>
   );
 }
 
@@ -29,16 +23,25 @@ async function LoginForm({ searchParams }: Pick<PageProps<"/login">, "searchPara
   const error = typeof params.error === "string" ? params.error : null;
 
   if (await getUser()) redirect(next);
-  if (!(await isGoogleConfigured())) return <SetupNotice />;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       {error && (
         <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
           {error}
         </p>
       )}
-      <GoogleButton next={next} />
+      {(await isGoogleConfigured()) && (
+        <>
+          <GoogleButton next={next} />
+          <OrDivider />
+        </>
+      )}
+      <EmailLoginForm next={next} />
+      <p className="text-center text-sm text-slate-500">
+        New here?{" "}
+        <Link href="/signup" className="font-semibold text-indigo-600">Create an account</Link>
+      </p>
     </div>
   );
 }

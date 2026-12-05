@@ -32,13 +32,17 @@ src/
     actions.ts                Server Actions: create/join/leave group, log out
     auth/google/route.ts      Step 1 of login: send the user to Google
     auth/google/callback/     Step 2 of login: Google sends them back here
+    auth-actions.ts           Server Actions: email sign-up, confirm, log in
   lib/
     auth.ts                   getUser() and requireUser() for pages
     server/
       db.ts                   getDB(): the D1 database
       session.ts              Creating, reading and deleting login sessions
       google.ts               The Google OAuth client
-      users.ts                Saving a user after they log in
+      users.ts                Saving a user after they log in with Google
+      email-auth.ts           Email sign-up, confirmation links, password login
+      password.ts             Hashing and checking passwords
+      email.ts                Sending email through Resend
       groups.ts               All group reads and writes
       bets.ts                 All bet reads and writes, voting and resolving
     bets.ts                   Bet types and the "phase" of a bet
@@ -49,12 +53,14 @@ Files under `src/lib/server` start with `import "server-only"`, so they can neve
 
 ## Database
 
-The tables are in `migrations/`: `0001_accounts_and_groups.sql`, `0002_bets.sql` and `0003_tiebreak_and_fines.sql`.
+The tables are in `migrations/`: `0001_accounts_and_groups.sql`, `0002_bets.sql`, `0003_tiebreak_and_fines.sql` and `0004_email_login.sql`.
 
 | Table | What a row is |
 | --- | --- |
 | `users` | A person. Linked to their Google account by `google_id` |
 | `sessions` | One login on one device. Expires after 30 days |
+| `password_logins` | The password hash for an account that can log in with email |
+| `email_signups` | A sign-up waiting for its email link to be used (24 hours) |
 | `groups` | A friend group with a unique 6-character `invite_code` and a `currency` (SEK, EUR, USD, NOK, DKK, GBP) |
 | `group_members` | One person in one group, with their `role` (`owner` or `member`) |
 | `bets` | A `market` (anyone bets any amount) or a `challenge` (1v1). Has a deadline `closes_at` and a `status`: `pending` → `open` → `resolved` / `cancelled` / `declined` |
@@ -90,6 +96,10 @@ npx wrangler d1 execute folymarket --local --command "SELECT * FROM users"
 
 ## How logging in works
 
+There are two ways in: **Google**, or **email + password**. Both end the same way, with a session (step 4 below).
+
+### Google
+
 1. "Continue with Google" opens `/auth/google`. It makes two one-time secrets (`state` and a PKCE `code_verifier`), saves them in cookies for 10 minutes, and sends the browser to Google.
 2. The user picks an account. Google sends them to `/auth/google/callback` with a one-time `code`.
 3. The callback checks `state` matches, swaps the `code` for Google's ID token, and reads the user's Google id, email, name and picture.
@@ -97,6 +107,19 @@ npx wrangler d1 execute folymarket --local --command "SELECT * FROM users"
 5. On every request, `getUser()` hashes the cookie and looks it up in `sessions`.
 
 "Log out" deletes the session row and the cookie.
+
+### Email and password
+
+1. **Sign up** (`/signup`): name, email and password. Nothing is created yet. The password is hashed (PBKDF2-SHA256, 100,000 rounds, random salt, in `src/lib/server/password.ts`) and kept in `email_signups` with a random token. Only the token's SHA-256 hash is stored.
+2. We **email a link** to `/verify?token=...` through [Resend](https://resend.com). It works for 24 hours, and only the newest link for an email works.
+3. The link opens a page with a **"Confirm my email"** button. The account is made only when that is pressed, not when the page opens, because email scanners open links by themselves.
+4. Pressing it creates the user plus a row in `password_logins`, deletes the sign-up, and logs them in.
+5. **Log in** (`/login`) checks the password against the hash. A wrong email and a wrong password give the same message and take the same time, so nobody can find out who has an account.
+
+Details:
+- Sign-up never says whether an email already has an account. If it has, that address gets a "you already have an account" email instead.
+- Email-only users have the placeholder `google_id` `email:<their id>`, because the column can't be empty. If they later use Google with the same email, it becomes their real Google id and it's still one account. It also works the other way round: signing up with the email of a Google account adds a password to that account.
+- **In local development without Resend keys**, no email is sent. The confirmation link is shown on the "Check your email" screen instead.
 
 ## Security rules
 
@@ -118,7 +141,7 @@ npm run db:migrate:local   # creates the local database in .wrangler/
 npm run dev
 ```
 
-`next dev` uses a local copy of D1, so you can work offline. Until you add Google keys (step 2), the app shows "Google login isn't set up yet".
+`next dev` uses a local copy of D1, so you can work offline. Email sign-up works straight away, and the confirmation link is shown on screen instead of being emailed. The Google button only shows up once you add Google keys (step 2).
 
 ### 2. Google login
 
@@ -131,9 +154,29 @@ npm run dev
 5. Copy `.dev.vars.example` to `.dev.vars` and paste in the **Client ID** and **Client secret**. `.dev.vars` is never committed to git.
 6. Restart `npm run dev`.
 
-To log in from your phone on the same Wi-Fi, Google needs an `https` address or `localhost`, so test login on the computer, or deploy (step 3).
+To log in from your phone on the same Wi-Fi, Google needs an `https` address or `localhost`, so test Google login on the computer, or deploy (step 4).
 
-### 3. Deploy to Cloudflare
+### 3. Sending email (Resend)
+
+Needed for email sign-up on the live site. Locally it's optional.
+
+1. Make a free account at <https://resend.com>.
+2. **Domains → Add domain**, and add the DNS records it shows at your domain provider. Until a domain is verified, Resend only delivers to your own email address.
+3. **API Keys → Create API key**, and copy it.
+4. Locally, put it in `.dev.vars` (optional):
+   ```
+   RESEND_API_KEY=re_xxxxxxxx
+   EMAIL_FROM=Folymarket <hello@your-domain.com>
+   ```
+5. On Cloudflare:
+   ```bash
+   npx wrangler secret put RESEND_API_KEY
+   npx wrangler secret put EMAIL_FROM
+   ```
+
+Without these on the live site, sign-up says "Signing up with email isn't set up yet. Use Google for now."
+
+### 4. Deploy to Cloudflare
 
 1. Make a free account at <https://dash.cloudflare.com>, then log in from the Terminal:
    ```bash
@@ -156,7 +199,7 @@ To log in from your phone on the same Wi-Fi, Google needs an `https` address or 
    ```bash
    npm run deploy
    ```
-   It prints the live address. Add its `/auth/google/callback` to Google (step 2.4).
+   It prints the live address. Add its `/auth/google/callback` to Google (step 2.4), and save the Resend secrets (step 3).
 
 To try the real Worker on your computer before deploying, run `npm run preview`.
 

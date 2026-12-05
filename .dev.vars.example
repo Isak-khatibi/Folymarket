@@ -2,3 +2,8 @@
 # See BACKEND.md → "Google login". .dev.vars is never committed to git.
 GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxx
+
+# Optional: send sign-up emails through Resend (see BACKEND.md → "Sending email").
+# Without these, the confirmation link is shown on screen during `npm run dev`.
+# RESEND_API_KEY=re_xxxxxxxx
+# EMAIL_FROM=Folymarket <hello@your-domain.com>

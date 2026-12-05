@@ -15,8 +15,10 @@ Each folder under `src/app` that has a `page.tsx` becomes a page.
 
 | URL | File | What it shows |
 | --- | --- | --- |
-| `/` | `src/app/page.tsx` | Logged out: a welcome screen with "Continue with Google". Logged in: your groups and every active bet you can take part in (needs your vote, challenges for you, open bets), or "No active bets" |
-| `/login` | `src/app/login/page.tsx` | The login screen. Shows an error if a login failed |
+| `/` | `src/app/page.tsx` | Logged out: a welcome screen with "Continue with Google", "Sign up with email" and "Log in". Logged in: your groups and every active bet you can take part in (needs your vote, challenges for you, open bets), or "No active bets" |
+| `/login` | `src/app/login/page.tsx` | Log in with Google, or with email and password. Shows an error if a login failed |
+| `/signup` | `src/app/signup/page.tsx` | Sign up with name, email and password, then "Check your email" |
+| `/verify?token=...` | `src/app/verify/page.tsx` | Where the email link leads: a "Confirm my email" button that creates the account |
 | `/groups` | `src/app/groups/page.tsx` | Your groups, plus forms to join one with a code or start a new one |
 | `/groups/<id>` | `src/app/groups/[id]/page.tsx` | One group: "New bet", active bets, settle-up list, leaderboard (net won/lost), past bets, invite code, "Leave group" |
 | `/groups/<id>/new` | `src/app/groups/[id]/new/page.tsx` | Make a bet: a market or a 1v1 challenge |
@@ -43,14 +45,15 @@ Reusable pieces in `src/components`:
 | `DebtList.tsx` | Who owes whom, with "Mark paid" |
 | `LocalTime.tsx` | A date and time in the phone's own time zone |
 | `styles.ts` | Shared Tailwind classes for inputs, buttons and cards |
-| `SetupNotice.tsx` | Yellow box shown when Google login hasn't been set up yet |
+| `AuthForms.tsx` | Email login, sign-up (and "Check your email"), and the "Confirm my email" button |
+| `AuthCard.tsx` | The centered logo card around the login, sign-up and verify pages |
 
 ## Server and client components
 
 By default every component runs on the **server**: it can read the database directly and sends finished HTML to the phone. A file that starts with `"use client"` runs in the **browser** too, which it needs for anything interactive (a button that copies text, a form that shows "Joining…").
 
 - Server: pages, `AppShell`, `UserMenu`, `BottomNav`
-- Client: `GroupForms` and `BetForms` (use `useActionState`), `CopyInvite` (uses the clipboard), `LocalTime` (uses the phone's time zone)
+- Client: `GroupForms`, `BetForms` and `AuthForms` (use `useActionState`), `CopyInvite` (uses the clipboard), `LocalTime` (uses the phone's time zone)
 
 Parts of a page that depend on who is logged in are wrapped in `<Suspense fallback={...}>`, so the rest of the page shows straight away and that part fills in when it's ready.
 
@@ -71,6 +74,7 @@ Forms don't call an API with `fetch`. They call **Server Actions** from `src/app
 | `cancelBet` | "Cancel bet" (creator only) |
 | `toggleDebtPaid` | "Mark paid" |
 | `signOut` | "Log out" button |
+| `signUp`, `confirmEmail`, `logIn` | Email accounts, in `src/app/auth-actions.ts` |
 
 ## Mobile-first styling
 

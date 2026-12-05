@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/AppShell";
 import { GoogleButton } from "@/components/GoogleButton";
 import { BetCard } from "@/components/BetCard";
-import { SetupNotice } from "@/components/SetupNotice";
 import { getUser } from "@/lib/auth";
 import { betPhase, type BetSummary } from "@/lib/bets";
 import { getActiveBetsForUser } from "@/lib/server/bets";
@@ -24,7 +23,7 @@ export default function Home() {
 
 async function HomeContent() {
   const user = await getUser();
-  if (!user) return <Welcome canLogIn={await isGoogleConfigured()} />;
+  if (!user) return <Welcome withGoogle={await isGoogleConfigured()} />;
 
   const [groups, bets] = await Promise.all([getMyGroups(user.id), getActiveBetsForUser(user.id)]);
 
@@ -96,7 +95,7 @@ function BetSection({ title, bets, userId }: { title: string; bets: BetSummary[]
   );
 }
 
-function Welcome({ canLogIn }: { canLogIn: boolean }) {
+function Welcome({ withGoogle }: { withGoogle: boolean }) {
   return (
     <div className="mx-auto max-w-md space-y-6 py-8 text-center">
       <div>
@@ -107,7 +106,19 @@ function Welcome({ canLogIn }: { canLogIn: boolean }) {
           yourselves.
         </p>
       </div>
-      {canLogIn ? <GoogleButton /> : <SetupNotice />}
+      <div className="space-y-3">
+        {withGoogle && <GoogleButton />}
+        <Link
+          href="/signup"
+          className="flex min-h-12 w-full items-center justify-center rounded-xl bg-indigo-600 px-4 font-semibold text-white active:scale-[0.98]"
+        >
+          Sign up with email
+        </Link>
+        <p className="text-sm text-slate-500">
+          Already have an account?{" "}
+          <Link href="/login" className="font-semibold text-indigo-600">Log in</Link>
+        </p>
+      </div>
     </div>
   );
 }

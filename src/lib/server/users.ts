@@ -10,6 +10,19 @@ export async function upsertGoogleUser(google: {
   picture: string | null;
 }): Promise<string> {
   const db = await getDB();
+  // Signed up with email and password before, and now uses Google with the
+  // same (Google-verified) email: that's the same person, so take over the
+  // placeholder 'email:...' id instead of making a second account.
+  await db
+    .prepare(
+      `UPDATE users SET google_id = ?1
+        WHERE id = (SELECT id FROM users WHERE google_id LIKE 'email:%' AND lower(email) = lower(?2)
+                     ORDER BY created_at ASC LIMIT 1)
+          AND NOT EXISTS (SELECT 1 FROM users WHERE google_id = ?1)`,
+    )
+    .bind(google.sub, google.email)
+    .run();
+
   const row = await db
     .prepare(
       `INSERT INTO users (id, google_id, email, name, avatar_url)
