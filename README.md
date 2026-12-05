@@ -1,6 +1,6 @@
 # Folymarket
 
-This will be the Polymarket of friend groups: bet **play points** (never real money) on what your friends will get up to, like "Will Erik be late on Friday?"
+This will be the Polymarket of friend groups: bet **real money** on what your friends will get up to, like "Will Erik be late on Friday?". The app keeps track of who bet what and **who owes whom**; you pay each other outside the app (Swish, cash, ...).
 
 It's a website built **mobile-first**: it's designed for phones first and then spreads out to fit bigger screens.
 
@@ -11,7 +11,7 @@ It's a website built **mobile-first**: it's designed for phones first and then s
 | [Next.js](https://nextjs.org) | The framework that builds the website (uses React and TypeScript) |
 | [Tailwind CSS](https://tailwindcss.com) | Styling with small classes like `p-4` or `md:grid-cols-2` |
 | [Cloudflare Workers](https://developers.cloudflare.com/workers/) | Hosting: runs the app on Cloudflare |
-| [Cloudflare D1](https://developers.cloudflare.com/d1/) | The database (users, groups, points) |
+| [Cloudflare D1](https://developers.cloudflare.com/d1/) | The database (users, groups, bets, debts) |
 | Google login | Accounts, using [Arctic](https://arcticjs.dev) |
 
 **More detail:**
@@ -93,6 +93,6 @@ The app runs without it, but shows "Google login isn't set up yet" until you add
 1. ✅ Starter app with a phone-first layout
 2. ✅ Google login (Cloudflare D1)
 3. ✅ Friend groups with invite codes and links
-4. Creating a market
-5. Betting with play points
-6. Resolving a market, paying out points, and a leaderboard
+4. ✅ Bets in real money: markets (shared pot) and 1v1 challenges
+5. ✅ Everyone who bet votes on the outcome; a who-owes-whom list to settle up
+6. Notifications when you need to vote or were challenged

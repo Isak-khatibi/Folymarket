@@ -45,3 +45,6 @@ next-env.d.ts
 !.dev.vars.example
 .wrangler
 .open-next
+
+# personal task list for Claude (not shared)
+claude.md

@@ -38,12 +38,15 @@ async function Groups() {
               <p className="font-semibold">{g.name}</p>
               <p className="text-sm text-slate-500">
                 {g.memberCount} {g.memberCount === 1 ? "member" : "members"}
+                {" · "}{g.currency}
                 {g.role === "owner" && " · you made this"}
               </p>
             </div>
-            <span className="rounded-full bg-indigo-100 px-3 py-1 text-sm font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-              {g.points.toLocaleString()} pts
-            </span>
+            {g.activeBets > 0 && (
+              <span className="shrink-0 rounded-full bg-indigo-100 px-3 py-1 text-sm font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                {g.activeBets} active
+              </span>
+            )}
           </Link>
         ))}
       </section>

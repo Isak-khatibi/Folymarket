@@ -7,7 +7,7 @@ Logins, the database, and hosting. Everything runs on [Cloudflare](https://cloud
 | Part | Cloudflare product | What it does |
 | --- | --- | --- |
 | Hosting | **Workers** | Runs the Next.js app close to every user. The [OpenNext adapter](https://opennext.js.org/cloudflare) turns the Next.js build into a Worker |
-| Database | **D1** | A SQLite database. Holds users, logins, groups and members |
+| Database | **D1** | A SQLite database. Holds users, logins, groups, members, bets and debts |
 | Secrets | **Worker secrets** | The Google client ID and secret |
 
 Login is "Sign in with Google" using [Arctic](https://arcticjs.dev), a small OAuth library. We keep our own login sessions in D1, so nothing else is needed.
@@ -40,22 +40,38 @@ src/
       google.ts               The Google OAuth client
       users.ts                Saving a user after they log in
       groups.ts               All group reads and writes
+      bets.ts                 All bet reads and writes, voting and resolving
+    bets.ts                   Bet types and the "phase" of a bet
+    money.ts                  Currencies, formatting, and computeDebts()
 ```
 
 Files under `src/lib/server` start with `import "server-only"`, so they can never end up in the browser by mistake.
 
 ## Database
 
-The tables are in `migrations/0001_accounts_and_groups.sql`.
+The tables are in `migrations/`: `0001_accounts_and_groups.sql`, `0002_bets.sql` and `0003_tiebreak_and_fines.sql`.
 
 | Table | What a row is |
 | --- | --- |
 | `users` | A person. Linked to their Google account by `google_id` |
 | `sessions` | One login on one device. Expires after 30 days |
-| `groups` | A friend group with a unique 6-character `invite_code` |
-| `group_members` | One person in one group, with their `role` (`owner` or `member`) and `points` (starts at 1,000) |
+| `groups` | A friend group with a unique 6-character `invite_code` and a `currency` (SEK, EUR, USD, NOK, DKK, GBP) |
+| `group_members` | One person in one group, with their `role` (`owner` or `member`) |
+| `bets` | A `market` (anyone bets any amount) or a `challenge` (1v1). Has a deadline `closes_at` and a `status`: `pending` → `open` → `resolved` / `cancelled` / `declined` |
+| `stakes` | Money one person has on YES or NO of a bet. One side per person |
+| `votes` | After the deadline, each bettor's vote on what happened |
+| `debts` | Who owes whom once a bet resolves (`kind`: `bet` or `fine`), and when it was marked paid |
 
-Points belong to a membership, not a person, so each group is its own game.
+### Money and bets
+
+- **Real money, settled outside the app.** The app never moves money. It only records stakes and works out debts.
+- Amounts are stored in **minor units** (öre / cents), so 12 kr is `1200`. This keeps sums exact.
+- **Resolving:** after `closes_at`, bettors have **24 hours** to vote. The bet resolves as soon as **all** bettors vote the same way; until then it's "Disputed" and votes can be changed. The creator can cancel any time before it resolves.
+- **Tiebreak:** if they haven't all agreed after 24 hours, the **tiebreaker** decides: the person a market is about (every market must name one), or the **judge** a 1v1 challenger picks. The tiebreaker doesn't see how the others voted. Their vote settles the bet (`decided_by`).
+- **Fines (`computeFines`):** after a tiebreak, every bettor who voted differently from the tiebreaker pays about 50 kr (`FINES` in `src/lib/money.ts`: 50 SEK/NOK, 35 DKK, 5 EUR/USD, 4 GBP), split evenly between those who voted the same as the tiebreaker. If nobody did, it goes to the tiebreaker. Bettors who never voted aren't fined. Fines are `debts` rows with `kind = 'fine'`.
+- **Payout (`computeDebts` in `src/lib/money.ts`):** each loser pays exactly their stake, split between the winners in proportion to what each winner put in. Leftover öre from rounding go to the largest remainders. A challenge is one loser paying one winner.
+- **Secret bets:** every market is "about" a member. That person can't see it (or bet) until it's resolved, or until they're needed for a tiebreak.
+- The deadline and "still open" checks are in the SQL itself, so two requests at the same moment can't sneak a bet in late or resolve a bet twice.
 
 ### Changing the database
 
@@ -89,7 +105,7 @@ D1 has no per-row permissions, so the code enforces them:
 - **Every Server Action checks the login itself** with `getUser()`. A form being hidden is not protection: anyone can send the request.
 - **The user id always comes from the session**, never from the form. `groups.ts` functions take that id and only return groups you are a member of. Someone else's group gives a 404.
 - **You can only join with the invite code.** There is no way to list other people's groups.
-- **Points are only changed by the server.** The browser never sends a points value.
+- **Money is only worked out by the server.** The browser sends a bet amount, never a payout or a debt. Only the two people in a debt can mark it paid.
 - Redirect targets after login must start with `/`, so a link can't send people to another site.
 
 ## Setup

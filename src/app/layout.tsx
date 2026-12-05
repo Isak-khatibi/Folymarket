@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 // Text shown in the browser tab and when someone shares a link.
 export const metadata: Metadata = {
   title: "Folymarket",
-  description: "Bet play points on what your friends will get up to.",
+  description: "Bet with your friends on what they will get up to.",
 };
 
 // Tells phones to use the real screen width instead of pretending to be a

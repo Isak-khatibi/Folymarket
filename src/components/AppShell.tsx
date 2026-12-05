@@ -14,7 +14,7 @@ export function AppShell({ children, active }: { children: ReactNode; active?: T
             <span className="text-indigo-600">F</span>olymarket
           </Link>
           <nav className="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex dark:text-slate-300">
-            <Link href="/" className="hover:text-indigo-600">Markets</Link>
+            <Link href="/" className="hover:text-indigo-600">Bets</Link>
             <Link href="/groups" className="hover:text-indigo-600">Groups</Link>
           </nav>
           <Suspense fallback={<div className="h-9 w-9 rounded-full bg-slate-200 dark:bg-slate-800" />}>

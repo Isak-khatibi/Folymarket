@@ -1,9 +1,9 @@
 import Link from "next/link";
 
-export type Tab = "markets" | "groups";
+export type Tab = "bets" | "groups";
 
 const tabs: { id: Tab; href: string; label: string }[] = [
-  { id: "markets", href: "/", label: "Markets" },
+  { id: "bets", href: "/", label: "Bets" },
   { id: "groups", href: "/groups", label: "Groups" },
 ];
 
