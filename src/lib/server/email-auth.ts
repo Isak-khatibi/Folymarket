@@ -9,7 +9,7 @@ import { randomToken, sha256Hex } from "./session";
 // That proves the email belongs to the person signing up.
 
 const LINK_HOURS = 24;
-const RESEND_AFTER_SECONDS = 60;
+const SEND_AGAIN_AFTER_SECONDS = 60;
 
 export const MIN_PASSWORD = 8;
 
@@ -63,7 +63,7 @@ export async function startSignup(input: {
   // Don't send a new email if one went out a moment ago (double taps, spam).
   const recent = await db
     .prepare("SELECT 1 FROM email_signups WHERE email = ? AND created_at > unixepoch() - ?")
-    .bind(input.email, RESEND_AFTER_SECONDS)
+    .bind(input.email, SEND_AGAIN_AFTER_SECONDS)
     .first();
   if (recent && !showLink) {
     throw new AuthError("We just sent you an email. Check your inbox (and spam), or try again in a minute.");

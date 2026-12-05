@@ -12,7 +12,7 @@ It's a website built **mobile-first**: it's designed for phones first and then s
 | [Tailwind CSS](https://tailwindcss.com) | Styling with small classes like `p-4` or `md:grid-cols-2` |
 | [Cloudflare Workers](https://developers.cloudflare.com/workers/) | Hosting: runs the app on Cloudflare |
 | [Cloudflare D1](https://developers.cloudflare.com/d1/) | The database (users, groups, bets, debts) |
-| Login | Google (using [Arctic](https://arcticjs.dev)), or email and password with a confirmation email sent by [Resend](https://resend.com) |
+| Login | Google (using [Arctic](https://arcticjs.dev)), or email and password with a confirmation email sent by [Brevo](https://www.brevo.com) |
 
 **More detail:**
 
@@ -77,7 +77,7 @@ Open <http://localhost:3000> in your browser. Edit a file, save it, and the page
 
 ## Logging in
 
-You can sign up with **email and password** straight away. On your computer no email is sent: the confirmation link is shown on screen instead. The live site needs a [Resend](https://resend.com) key to send the emails; see "Setup → Sending email" in [BACKEND.md](BACKEND.md).
+You can sign up with **email and password** straight away. On your computer no email is sent: the confirmation link is shown on screen instead. The live site needs a free [Brevo](https://www.brevo.com) key to send the emails; see "Setup → Sending email" in [BACKEND.md](BACKEND.md).
 
 The **"Continue with Google"** button appears once you add a Google OAuth client to `.dev.vars`. Follow "Setup → Google login" in [BACKEND.md](BACKEND.md).
 

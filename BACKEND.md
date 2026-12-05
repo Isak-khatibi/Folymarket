@@ -42,7 +42,7 @@ src/
       users.ts                Saving a user after they log in with Google
       email-auth.ts           Email sign-up, confirmation links, password login
       password.ts             Hashing and checking passwords
-      email.ts                Sending email through Resend
+      email.ts                Sending email through Brevo
       groups.ts               All group reads and writes
       bets.ts                 All bet reads and writes, voting and resolving
     bets.ts                   Bet types and the "phase" of a bet
@@ -111,7 +111,7 @@ There are two ways in: **Google**, or **email + password**. Both end the same wa
 ### Email and password
 
 1. **Sign up** (`/signup`): name, email and password. Nothing is created yet. The password is hashed (PBKDF2-SHA256, 100,000 rounds, random salt, in `src/lib/server/password.ts`) and kept in `email_signups` with a random token. Only the token's SHA-256 hash is stored.
-2. We **email a link** to `/verify?token=...` through [Resend](https://resend.com). It works for 24 hours, and only the newest link for an email works.
+2. We **email a link** to `/verify?token=...` through [Brevo](https://www.brevo.com). It works for 24 hours, and only the newest link for an email works.
 3. The link opens a page with a **"Confirm my email"** button. The account is made only when that is pressed, not when the page opens, because email scanners open links by themselves.
 4. Pressing it creates the user plus a row in `password_logins`, deletes the sign-up, and logs them in.
 5. **Log in** (`/login`) checks the password against the hash. A wrong email and a wrong password give the same message and take the same time, so nobody can find out who has an account.
@@ -119,7 +119,7 @@ There are two ways in: **Google**, or **email + password**. Both end the same wa
 Details:
 - Sign-up never says whether an email already has an account. If it has, that address gets a "you already have an account" email instead.
 - Email-only users have the placeholder `google_id` `email:<their id>`, because the column can't be empty. If they later use Google with the same email, it becomes their real Google id and it's still one account. It also works the other way round: signing up with the email of a Google account adds a password to that account.
-- **In local development without Resend keys**, no email is sent. The confirmation link is shown on the "Check your email" screen instead.
+- **In local development without Brevo keys**, no email is sent. The confirmation link is shown on the "Check your email" screen instead.
 
 ## Security rules
 
@@ -156,25 +156,28 @@ npm run dev
 
 To log in from your phone on the same Wi-Fi, Google needs an `https` address or `localhost`, so test Google login on the computer, or deploy (step 4).
 
-### 3. Sending email (Resend)
+### 3. Sending email (Brevo)
 
-Needed for email sign-up on the live site. Locally it's optional.
+Needed for email sign-up on the live site. Locally it's optional. Brevo's free plan sends 300 emails a day, and works without your own domain: you send from an address you already have, such as your Gmail.
 
-1. Make a free account at <https://resend.com>.
-2. **Domains → Add domain**, and add the DNS records it shows at your domain provider. Until a domain is verified, Resend only delivers to your own email address.
-3. **API Keys → Create API key**, and copy it.
-4. Locally, put it in `.dev.vars` (optional):
+1. Make a free account at <https://www.brevo.com>.
+2. **Senders, domains & dedicated IPs → Senders → Add a sender**. Use your own email (e.g. your Gmail), then click the confirmation link Brevo sends you.
+3. **SMTP & API → API Keys → Generate a new API key**, and copy it (it starts with `xkeysib-`).
+4. **Security → Authorised IPs**: turn off "blocking of unknown IP addresses". Cloudflare sends from changing addresses, and Brevo would otherwise refuse them.
+5. Locally, put it in `.dev.vars` (optional):
    ```
-   RESEND_API_KEY=re_xxxxxxxx
-   EMAIL_FROM=Folymarket <hello@your-domain.com>
+   BREVO_API_KEY=xkeysib-xxxxxxxx
+   EMAIL_FROM=you@gmail.com
    ```
-5. On Cloudflare:
+6. On Cloudflare:
    ```bash
-   npx wrangler secret put RESEND_API_KEY
+   npx wrangler secret put BREVO_API_KEY
    npx wrangler secret put EMAIL_FROM
    ```
 
-Without these on the live site, sign-up says "Signing up with email isn't set up yet. Use Google for now."
+Without your own domain, some emails land in the **spam folder**, because they say they're from Gmail but are sent by Brevo. Tell friends to check spam and mark it "Not spam". Buying a domain and verifying it in Brevo fixes this.
+
+Without these secrets on the live site, sign-up says "Signing up with email isn't set up yet. Use Google for now."
 
 ### 4. Deploy to Cloudflare
 
@@ -199,7 +202,7 @@ Without these on the live site, sign-up says "Signing up with email isn't set up
    ```bash
    npm run deploy
    ```
-   It prints the live address. Add its `/auth/google/callback` to Google (step 2.4), and save the Resend secrets (step 3).
+   It prints the live address. Add its `/auth/google/callback` to Google (step 2.4), and save the Brevo secrets (step 3).
 
 To try the real Worker on your computer before deploying, run `npm run preview`.
 
