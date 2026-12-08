@@ -32,7 +32,7 @@ export async function getMyGroups(userId: string): Promise<GroupSummary[]> {
               (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) AS member_count,
               (SELECT COUNT(*) FROM bets b
                 WHERE b.group_id = g.id AND b.closes_at > unixepoch()
-                  AND (b.subject_user_id IS NULL OR b.subject_user_id != ?1)
+                  AND NOT EXISTS (SELECT 1 FROM bet_subjects WHERE bet_id = b.id AND user_id = ?1)
                   AND ((b.kind = 'market' AND b.status = 'open')
                        OR (b.status IN ('pending', 'open') AND ?1 IN (b.created_by, b.opponent_id)))
               ) AS active_bets

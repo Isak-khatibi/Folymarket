@@ -79,18 +79,18 @@ export function fineFor(currency: string): number {
 }
 
 // Fines after a tiebreak. Every bettor who voted differently from the
-// tiebreaker pays one fine, split evenly between those who voted the same as
-// the tiebreaker. If nobody voted right, the fine goes to the tiebreaker.
+// tiebreakers pays one fine, split evenly between those who voted the same as
+// the tiebreakers. If nobody voted right, it's split between the tiebreakers.
 // Bettors who didn't vote at all pay nothing.
 export function computeFines(
   votes: { userId: string; outcome: Side }[],
   outcome: Side,
   fine: number,
-  tiebreakerId: string,
+  tiebreakerIds: string[],
 ): Debt[] {
   const right = votes.filter((v) => v.outcome === outcome).map((v) => v.userId);
   const wrong = votes.filter((v) => v.outcome !== outcome).map((v) => v.userId);
-  const receivers = right.length > 0 ? right : [tiebreakerId];
+  const receivers = right.length > 0 ? right : tiebreakerIds;
 
   const debts: Debt[] = [];
   for (const from of wrong) {

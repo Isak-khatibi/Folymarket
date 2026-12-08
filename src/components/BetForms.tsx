@@ -173,38 +173,36 @@ export function NewBetForm({
       </div>
 
       {kind === "market" ? (
-        <div className="space-y-1">
-          <label htmlFor="subjectUserId" className="text-sm font-semibold">
-            Who is it about?
-          </label>
+        <fieldset className="space-y-1">
+          <legend className="text-sm font-semibold">Who is it about?</legend>
           {members.length === 0 ? (
             <p className="text-sm text-slate-500">
               Invite a friend to the group first.
             </p>
           ) : (
-            <select
-              id="subjectUserId"
-              name="subjectUserId"
-              required
-              defaultValue=""
-              className={inputClass}
-            >
-              <option value="" disabled>
-                Pick a friend
-              </option>
+            <div className="flex flex-wrap gap-2">
               {members.map((m) => (
-                <option key={m.userId} value={m.userId}>
+                <label
+                  key={m.userId}
+                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-medium ring-1 ring-slate-300 has-checked:bg-indigo-100 has-checked:text-indigo-800 has-checked:ring-indigo-500 dark:ring-slate-700 dark:has-checked:bg-indigo-950 dark:has-checked:text-indigo-200"
+                >
+                  <input
+                    type="checkbox"
+                    name="subjectIds"
+                    value={m.userId}
+                    className="size-4 accent-indigo-600"
+                  />
                   {m.name}
-                </option>
+                </label>
               ))}
-            </select>
+            </div>
           )}
           <p className="text-xs text-slate-500">
-            They won&apos;t see this bet until it&apos;s settled. 🤫 If the
-            bettors can&apos;t agree on what happened, they get the deciding
-            vote.
+            Pick one or more. They won&apos;t see this bet until it&apos;s
+            settled. 🤫 If the bettors can&apos;t agree on what happened, they
+            get the deciding vote, and they all have to agree.
           </p>
-        </div>
+        </fieldset>
       ) : (
         <>
           <div className="space-y-1">
@@ -393,18 +391,21 @@ export function ChallengeResponse({
 // ---- Voting on the outcome, behind an honesty pledge ----
 
 // mode "vote": a bettor votes (and can change it) during the 24 hours after the deadline.
-// mode "decide": the tiebreaker gives the deciding vote once those 24 hours are over.
+// mode "decide": a tiebreaker gives the deciding vote once those 24 hours are
+// over. With several tiebreakers, it's decided once they all vote the same.
 export function VotePanel({
   betId,
   myVote,
   mode,
-  tiebreakerName,
+  tiebreakerNames,
+  severalTiebreakers,
   fineText,
 }: {
   betId: string;
   myVote: Side | null;
   mode: "vote" | "decide";
-  tiebreakerName: string | null;
+  tiebreakerNames: string; // e.g. "Anna and Bo"
+  severalTiebreakers: boolean;
   fineText: string; // e.g. "50 kr"
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
@@ -428,7 +429,9 @@ export function VotePanel({
     <>
       <button type="button" onClick={open} className={`${buttonClass} w-full`}>
         {mode === "decide"
-          ? "Give the deciding vote"
+          ? myVote
+            ? `You voted ${myVote.toUpperCase()}. Change vote`
+            : "Give the deciding vote"
           : myVote
           ? `You voted ${myVote.toUpperCase()}. Change vote`
           : "Vote on the outcome"}
@@ -447,9 +450,19 @@ export function VotePanel({
           {mode === "decide" ? (
             <p className="text-sm text-slate-600 dark:text-slate-300">
               Be honest and forthright. The bettors couldn&apos;t agree, so{" "}
-              <strong>your vote decides</strong> the bet. Everyone who voted
-              differently from you pays a <strong>{fineText} fine</strong> to
-              those who voted the same as you. Vote for what really happened.
+              {severalTiebreakers ? (
+                <>
+                  <strong>{tiebreakerNames}</strong> decide the bet together.
+                  It&apos;s only decided once you all vote the same way.
+                </>
+              ) : (
+                <>
+                  <strong>your vote decides</strong> the bet.
+                </>
+              )}{" "}
+              Everyone who voted differently pays a{" "}
+              <strong>{fineText} fine</strong> to those who voted right. Vote
+              for what really happened.
             </p>
           ) : (
             <>
@@ -463,8 +476,11 @@ export function VotePanel({
                 <p className="font-semibold">⚖️ Tiebreak rule</p>
                 <p className="mt-1">
                   If you don&apos;t all agree within 24 hours of the deadline,{" "}
-                  <strong>{tiebreakerName ?? "the tiebreaker"}</strong> gets the
-                  deciding vote. If you voted differently from them, you pay a{" "}
+                  <strong>{tiebreakerNames}</strong>{" "}
+                  {severalTiebreakers
+                    ? "decide together (they all have to agree)"
+                    : "gets the deciding vote"}
+                  . If you voted differently from them, you pay a{" "}
                   <strong>{fineText} fine</strong> to those who voted right.
                 </p>
               </div>

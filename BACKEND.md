@@ -45,6 +45,8 @@ src/
       email.ts                Sending email through Brevo
       groups.ts               All group reads and writes
       bets.ts                 All bet reads and writes, voting and resolving
+      notifications.ts        In-app and email notifications about new bets and stakes
+      origin.ts               The site's own address, for links in emails
     bets.ts                   Bet types and the "phase" of a bet
     money.ts                  Currencies, formatting, and computeDebts()
 ```
@@ -53,7 +55,7 @@ Files under `src/lib/server` start with `import "server-only"`, so they can neve
 
 ## Database
 
-The tables are in `migrations/`: `0001_accounts_and_groups.sql`, `0002_bets.sql`, `0003_tiebreak_and_fines.sql` and `0004_email_login.sql`.
+The tables are in `migrations/`: `0001_accounts_and_groups.sql`, `0002_bets.sql`, `0003_tiebreak_and_fines.sql`, `0004_email_login.sql` and `0005_subjects_and_notifications.sql`.
 
 | Table | What a row is |
 | --- | --- |
@@ -64,8 +66,11 @@ The tables are in `migrations/`: `0001_accounts_and_groups.sql`, `0002_bets.sql`
 | `groups` | A friend group with a unique 6-character `invite_code` and a `currency` (SEK, EUR, USD, NOK, DKK, GBP) |
 | `group_members` | One person in one group, with their `role` (`owner` or `member`) |
 | `bets` | A `market` (anyone bets any amount) or a `challenge` (1v1). Has a deadline `closes_at` and a `status`: `pending` → `open` → `resolved` / `cancelled` / `declined` |
+| `bet_subjects` | One person a market is about. A market can be about several people |
 | `stakes` | Money one person has on YES or NO of a bet. One side per person |
 | `votes` | After the deadline, each bettor's vote on what happened |
+| `tiebreak_votes` | A tiebreaker's deciding vote. With several, they must all agree |
+| `notifications` | "Anna made a bet" / "Anna bet 50 kr on YES", for one person. `read_at` is set when they open the 🔔 page |
 | `debts` | Who owes whom once a bet resolves (`kind`: `bet` or `fine`), and when it was marked paid |
 
 ### Money and bets
@@ -73,10 +78,11 @@ The tables are in `migrations/`: `0001_accounts_and_groups.sql`, `0002_bets.sql`
 - **Real money, settled outside the app.** The app never moves money. It only records stakes and works out debts.
 - Amounts are stored in **minor units** (öre / cents), so 12 kr is `1200`. This keeps sums exact.
 - **Resolving:** after `closes_at`, bettors have **24 hours** to vote. The bet resolves as soon as **all** bettors vote the same way; until then it's "Disputed" and votes can be changed. The creator can cancel any time before it resolves.
-- **Tiebreak:** if they haven't all agreed after 24 hours, the **tiebreaker** decides: the person a market is about (every market must name one), or the **judge** a 1v1 challenger picks. The tiebreaker doesn't see how the others voted. Their vote settles the bet (`decided_by`).
-- **Fines (`computeFines`):** after a tiebreak, every bettor who voted differently from the tiebreaker pays about 50 kr (`FINES` in `src/lib/money.ts`: 50 SEK/NOK, 35 DKK, 5 EUR/USD, 4 GBP), split evenly between those who voted the same as the tiebreaker. If nobody did, it goes to the tiebreaker. Bettors who never voted aren't fined. Fines are `debts` rows with `kind = 'fine'`.
+- **Tiebreak:** if they haven't all agreed after 24 hours, the **tiebreakers** decide: **everyone** a market is about (every market must name at least one), or the **judge** a 1v1 challenger picks. Tiebreakers don't see how the bettors voted, but do see each other's votes. With several, the bet is only decided once they **all vote the same** (`tiebreak_votes`); until then they can change their vote. `decided_by` is whoever's vote completed the agreement.
+- **Fines (`computeFines`):** after a tiebreak, every bettor who voted differently from the tiebreaker pays about 50 kr (`FINES` in `src/lib/money.ts`: 50 SEK/NOK, 35 DKK, 5 EUR/USD, 4 GBP), split evenly between those who voted the same as the tiebreaker. If nobody did, it's split between the tiebreakers. Bettors who never voted aren't fined. Fines are `debts` rows with `kind = 'fine'`.
 - **Payout (`computeDebts` in `src/lib/money.ts`):** each loser pays exactly their stake, split between the winners in proportion to what each winner put in. Leftover öre from rounding go to the largest remainders. A challenge is one loser paying one winner.
-- **Secret bets:** every market is "about" a member. That person can't see it (or bet) until it's resolved, or until they're needed for a tiebreak.
+- **Secret bets:** every market is "about" one or more members. They can't see it (or bet, or get notified about it) until it's resolved, or until they're needed for a tiebreak.
+- **Notifications:** when someone makes a bet or puts money on a market, everyone else in the group gets a notification in the app (🔔 at the top, `/notifications`) and an email through Brevo, except the people the bet is about. Emails are sent after the response (`after()`), so a slow or failed email never blocks the bet. Anyone can turn emails off on `/notifications` (`users.email_notifications`).
 - The deadline and "still open" checks are in the SQL itself, so two requests at the same moment can't sneak a bet in late or resolve a bet twice.
 
 ### Changing the database
