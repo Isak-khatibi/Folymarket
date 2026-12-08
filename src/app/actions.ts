@@ -7,6 +7,8 @@ import { MAX_STAKE } from "@/lib/bets";
 import { isCurrency, type Side } from "@/lib/money";
 import * as bets from "@/lib/server/bets";
 import * as groups from "@/lib/server/groups";
+import * as notifications from "@/lib/server/notifications";
+import { siteOrigin } from "@/lib/server/origin";
 import { deleteSession } from "@/lib/server/session";
 
 // Server Actions: functions the browser can call, that run only on the server.
@@ -85,6 +87,15 @@ async function attempt(work: () => Promise<void>): Promise<FormState> {
   }
 }
 
+// Tells the rest of the group. A failed notification never undoes the bet.
+async function notify(input: Omit<Parameters<typeof notifications.notifyGroup>[0], "origin">) {
+  try {
+    await notifications.notifyGroup({ ...input, origin: await siteOrigin() });
+  } catch (e) {
+    console.error("Could not send notifications:", e);
+  }
+}
+
 // Every page can show bets (home feed, group page, bet page), so refresh them all.
 function refreshBets() {
   revalidatePath("/", "layout");
@@ -122,12 +133,13 @@ export async function createBet(_prev: FormState, formData: FormData): Promise<F
       const judgeId = String(formData.get("judgeId") ?? "");
       betId = await bets.createChallenge(user.id, { groupId, question, closesAt, opponentId, judgeId, side, amount });
     } else {
-      const subjectUserId = String(formData.get("subjectUserId") ?? "");
-      betId = await bets.createMarket(user.id, { groupId, question, closesAt, subjectUserId });
+      const subjectIds = formData.getAll("subjectIds").map(String);
+      betId = await bets.createMarket(user.id, { groupId, question, closesAt, subjectIds });
     }
   });
   if (state.error) return state;
 
+  await notify({ betId, actorId: user.id, kind: "new_bet" });
   refreshBets();
   redirect(`/bets/${betId}`);
 }
@@ -141,8 +153,11 @@ export async function placeStake(_prev: FormState, formData: FormData): Promise<
   if (!side) return { error: "Pick YES or NO." };
   if (!amount) return { error: `Pick a whole amount from 1 to ${MAX_STAKE.toLocaleString()}.` };
 
-  const state = await attempt(() => bets.placeStake(String(formData.get("betId") ?? ""), user.id, side, amount));
-  if (!state.error) refreshBets();
+  const betId = String(formData.get("betId") ?? "");
+  const state = await attempt(() => bets.placeStake(betId, user.id, side, amount));
+  if (state.error) return state;
+  await notify({ betId, actorId: user.id, kind: "stake", side, amount });
+  refreshBets();
   return state;
 }
 
@@ -207,4 +222,20 @@ export async function toggleDebtPaid(formData: FormData) {
     formData.get("paid") === "1",
   );
   refreshBets();
+}
+
+// ---- Notifications ----
+
+export async function markNotificationsRead() {
+  const user = await getUser();
+  if (!user) redirect("/login");
+  await notifications.markAllRead(user.id);
+  revalidatePath("/", "layout");
+}
+
+export async function setEmailNotifications(formData: FormData) {
+  const user = await getUser();
+  if (!user) redirect("/login?next=/notifications");
+  await notifications.setEmailNotifications(user.id, formData.get("on") === "1");
+  revalidatePath("/notifications");
 }

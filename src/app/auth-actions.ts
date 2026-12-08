@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   AuthError,
@@ -12,6 +12,7 @@ import {
   startSignup,
 } from "@/lib/server/email-auth";
 import { safeNext } from "@/lib/server/google";
+import { siteOrigin } from "@/lib/server/origin";
 import { createSession } from "@/lib/server/session";
 
 // Server Actions for email + password accounts. Google login lives in
@@ -22,14 +23,6 @@ export type SignupState = {
   sentTo?: string; // the email we sent a link to
   devLink?: string; // local development only: the link, since no email is sent
 };
-
-// The site's own address (http://localhost:3000, or the live URL), for links in emails.
-async function origin(): Promise<string> {
-  const h = await headers();
-  const host = h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
 
 async function logInAs(userId: string) {
   const session = await createSession(userId);
@@ -47,7 +40,7 @@ export async function signUp(_prev: SignupState, formData: FormData): Promise<Si
   if (password.length > 200) return { error: "That password is too long." };
 
   try {
-    const devLink = await startSignup({ email, name, password, origin: await origin() });
+    const devLink = await startSignup({ email, name, password, origin: await siteOrigin() });
     return { sentTo: email, devLink: devLink ?? undefined };
   } catch (e) {
     if (e instanceof AuthError) return { error: e.message };

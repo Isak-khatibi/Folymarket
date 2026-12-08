@@ -9,7 +9,7 @@ import { CancelBetButton, ChallengeResponse, StakeForm, VotePanel } from "@/comp
 import { LocalTime } from "@/components/LocalTime";
 import { cardClass } from "@/components/styles";
 import { requireUser } from "@/lib/auth";
-import { betPhase, yesPercent } from "@/lib/bets";
+import { betPhase, joinNames, tiebreakerNames, yesPercent } from "@/lib/bets";
 import { formatMoney } from "@/lib/money";
 import { getBetForMember, type BetDetail } from "@/lib/server/bets";
 
@@ -51,7 +51,7 @@ async function Bet({ params }: Pick<PageProps<"/bets/[id]">, "params">) {
           {bet.kind === "challenge"
             ? `1v1: ${bet.creatorName} challenged ${bet.opponentName ?? "someone"}`
             : `Market by ${bet.creatorName}`}
-          {bet.subjectName && ` · about ${bet.subjectName}`}
+          {bet.subjects.length > 0 && ` · about ${joinNames(bet.subjects.map((p) => p.name))}`}
           {bet.judgeName && ` · judge ${bet.judgeName}`}
           {(bet.status === "open" || bet.status === "pending") && (
             <>
@@ -165,7 +165,8 @@ function Action({ bet, userId, phase }: { bet: BetDetail; userId: string; phase:
     case "disputed":
     case "voting": {
       const waitingOn = bet.stakes.filter((s) => !bet.votes.some((v) => v.userId === s.userId)).map((s) => s.name.split(" ")[0]);
-      const tiebreaker = bet.tiebreakerName ?? "the tiebreaker";
+      const tiebreaker = tiebreakerNames(bet);
+      const several = bet.tiebreakers.length > 1;
       return (
         <section className={box}>
           <h2 className="font-semibold">
@@ -177,10 +178,11 @@ function Action({ bet, userId, phase }: { bet: BetDetail; userId: string; phase:
               : "The bet settles when every bettor has voted the same way."}
             {waitingOn.length > 0 && ` Waiting on: ${waitingOn.join(", ")}.`}
           </p>
-          {bet.tiebreakerId && (
+          {bet.tiebreakers.length > 0 && (
             <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
-              ⚖️ Agree by <LocalTime at={bet.votingEndsAt} />. If you don&apos;t, {tiebreaker} gets the
-              deciding vote, and everyone who voted differently from them pays a{" "}
+              ⚖️ Agree by <LocalTime at={bet.votingEndsAt} />. If you don&apos;t, {tiebreaker}{" "}
+              {several ? "decide together (they all have to agree)" : "gets the deciding vote"}, and
+              everyone who voted differently from them pays a{" "}
               <strong>{money(bet.fine)} fine</strong> to those who voted right.
             </p>
           )}
@@ -192,42 +194,54 @@ function Action({ bet, userId, phase }: { bet: BetDetail; userId: string; phase:
               betId={bet.id}
               myVote={bet.myVote}
               mode="vote"
-              tiebreakerName={bet.tiebreakerName}
+              tiebreakerNames={tiebreaker}
+              severalTiebreakers={several}
               fineText={money(bet.fine)}
             />
           )}
         </section>
       );
     }
-    case "you-decide":
+    case "you-decide": {
+      const others = bet.tiebreakers.filter((t) => t.id !== userId);
+      const several = others.length > 0;
       return (
         <section className={box}>
-          <h2 className="font-semibold">You have the deciding vote ⚖️</h2>
+          <h2 className="font-semibold">
+            {several ? "You decide, together ⚖️" : "You have the deciding vote ⚖️"}
+          </h2>
           <p className="text-sm text-slate-500">
             {bet.kind === "market"
-              ? "This bet was about you, and the bettors couldn't agree on what happened within 24 hours. So you decide."
-              : "You're the judge of this 1v1, and the two players couldn't agree on what happened within 24 hours. So you decide."}{" "}
-            Anyone who voted differently from you pays a {money(bet.fine)} fine.
+              ? `This bet was about ${several ? `you and ${joinNames(others.map((o) => o.name))}` : "you"}, and the bettors couldn't agree on what happened within 24 hours.`
+              : "You're the judge of this 1v1, and the two players couldn't agree on what happened within 24 hours."}{" "}
+            {several
+              ? "So you decide, and you all have to vote the same way before it's settled."
+              : "So you decide."}{" "}
+            Anyone who voted differently pays a {money(bet.fine)} fine.
           </p>
+          {several && <TiebreakVotes bet={bet} userId={userId} />}
           <VotePanel
             betId={bet.id}
-            myVote={null}
+            myVote={bet.myTiebreakVote}
             mode="decide"
-            tiebreakerName={bet.tiebreakerName}
+            tiebreakerNames={tiebreakerNames(bet)}
+            severalTiebreakers={several}
             fineText={money(bet.fine)}
           />
         </section>
       );
+    }
     case "tiebreak":
       return (
         <section className={box}>
           <h2 className="font-semibold">Tiebreak ⚖️</h2>
           <p className="text-sm text-slate-500">
-            The bettors didn&apos;t agree within 24 hours, so{" "}
-            <strong>{bet.tiebreakerName ?? "the tiebreaker"}</strong> now decides. Everyone who voted
-            differently from them pays a {money(bet.fine)} fine to those who voted the same.
+            The bettors didn&apos;t agree within 24 hours, so <strong>{tiebreakerNames(bet)}</strong> now{" "}
+            {bet.tiebreakers.length > 1 ? "decide. They all have to vote the same way." : "decides."} Everyone
+            who voted differently from them pays a {money(bet.fine)} fine to those who voted the same.
             {bet.myVote && ` You voted ${bet.myVote.toUpperCase()}.`}
           </p>
+          {bet.tiebreakers.length > 1 && <TiebreakVotes bet={bet} userId={userId} />}
         </section>
       );
     case "cancelled":
@@ -239,7 +253,7 @@ function Action({ bet, userId, phase }: { bet: BetDetail; userId: string; phase:
         <section className={`${box} text-center`}>
           <p className="text-sm text-slate-500">
             {bet.decidedBy
-              ? `Decided by ${bet.decidedBy === userId ? "you" : (bet.tiebreakerName ?? "the tiebreaker")} in a tiebreak`
+              ? `Decided in a tiebreak by ${joinNames(bet.tiebreakers.map((t) => (t.id === userId ? "you" : t.name)))}`
               : "Everyone agreed"}
           </p>
           <p className={`text-3xl font-bold ${bet.outcome === "yes" ? "text-emerald-600" : "text-rose-600"}`}>
@@ -255,6 +269,32 @@ function Action({ bet, userId, phase }: { bet: BetDetail; userId: string; phase:
   }
 }
 
+// Where the tiebreakers' votes stand, when there are several of them.
+function TiebreakVotes({ bet, userId }: { bet: BetDetail; userId: string }) {
+  return (
+    <ul className="space-y-1 text-sm">
+      {bet.tiebreakers.map((t) => {
+        const v = bet.tiebreakVotes.find((x) => x.userId === t.id);
+        return (
+          <li key={t.id} className="flex justify-between gap-3">
+            <span>{t.id === userId ? "You" : t.name}</span>
+            <span className={v ? (v.outcome === "yes" ? "font-semibold text-emerald-600" : "font-semibold text-rose-600") : "text-slate-400"}>
+              {v ? v.outcome.toUpperCase() : "hasn't voted"}
+            </span>
+          </li>
+        );
+      })}
+      {bet.tiebreakDisputed && (
+        <li className="pt-1 text-rose-600">
+          {bet.tiebreakers.some((t) => t.id === userId)
+            ? "You don't agree yet. Talk it out, then change your vote."
+            : "They don't agree yet."}
+        </li>
+      )}
+    </ul>
+  );
+}
+
 // Who owes whom. Paid outside the app; either person ticks it off.
 function Settlement({ bet, userId }: { bet: BetDetail; userId: string }) {
   const money = (minor: number) => formatMoney(minor, bet.currency);
@@ -267,7 +307,7 @@ function Settlement({ bet, userId }: { bet: BetDetail; userId: string }) {
       <h2 className={sectionTitle}>Settle up</h2>
       {fined && (
         <p className="mb-2 text-sm text-slate-500">
-          Fines are {money(bet.fine)} from each person who voted differently from the tiebreaker, split
+          Fines are {money(bet.fine)} from each person who voted differently from the tiebreak, split
           between those who voted right.
         </p>
       )}
